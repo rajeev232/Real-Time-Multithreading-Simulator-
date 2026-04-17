@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Real-Time Multithreading Simulator</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="hero">
+        <div class="hero-copy">
+          <p class="eyebrow">Operating Systems Visual Lab</p>
+          <h1>Real-Time Multithreading Simulator</h1>
+          <p class="hero-text">
+            Study how user threads are mapped to kernel threads, how the CPU
+            scheduler dispatches work, and how semaphores and monitors block,
+            wake, and protect shared resources.
+          </p>
+        </div>
+        <div class="hero-stats">
+          <article class="stat-card"><span>Tick</span><strong id="tick-value">0</strong></article>
+          <article class="stat-card"><span>Scheduler</span><strong id="policy-value">Round Robin</strong></article>
+          <article class="stat-card"><span>Model</span><strong id="model-value">Many-to-One</strong></article>
+          <article class="stat-card"><span>Sync</span><strong id="sync-value">Semaphore</strong></article>
+        </div>
+      </header>
+
+      <main class="dashboard">
+        <section class="panel controls-panel">
+          <div class="panel-header">
+            <div><p class="kicker">Controls</p><h2>Simulation Dashboard</h2></div>
+            <p>Create threads, run continuously, pause, or inspect the system one step at a time.</p>
+          </div>
+          <div class="controls-grid">
+            <label class="field">
+              <span>Multithreading Model</span>
+              <select id="model-select">
+                <option value="many-to-one">Many-to-One</option>
+                <option value="one-to-one">One-to-One</option>
+                <option value="many-to-many">Many-to-Many</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>CPU Scheduling</span>
+              <select id="policy-select">
+                <option value="round-robin">Round Robin</option>
+                <option value="fcfs">FCFS</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>Synchronization</span>
+              <select id="sync-select">
+                <option value="semaphore">Semaphore</option>
+                <option value="monitor">Monitor</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>Simulation Speed</span>
+              <input id="speed-control" type="range" min="1" max="5" value="3" />
+              <small id="speed-label">Normal</small>
+            </label>
+            <label class="field">
+              <span>Time Slice</span>
+              <input id="slice-control" type="range" min="1" max="4" value="2" />
+              <small id="slice-label">2 ticks</small>
+            </label>
+            <label class="field">
+              <span>Initial Semaphore Value</span>
+              <input id="semaphore-control" type="range" min="0" max="3" value="1" />
+              <small id="semaphore-label">1 permit</small>
+            </label>
+          </div>
+          <div class="button-row">
+            <button id="create-thread-btn" class="primary-btn">Create Thread</button>
+            <button id="run-btn">Run</button>
+            <button id="pause-btn">Pause</button>
+            <button id="step-btn">Step</button>
+            <button id="reset-btn">Reset</button>
+            <button id="deadlock-btn">Deadlock Demo</button>
+          </div>
+        </section>
+
+        <section class="panel summary-panel">
+          <div class="panel-header">
+            <div><p class="kicker">Overview</p><h2>System Snapshot</h2></div>
+            <p id="mapping-copy">In many-to-one, all user threads share one kernel execution context.</p>
+          </div>
+          <div class="summary-grid">
+            <article class="summary-card"><span>User Threads</span><strong id="user-count">0</strong></article>
+            <article class="summary-card"><span>Kernel Threads</span><strong id="kernel-count">0</strong></article>
+            <article class="summary-card"><span>Ready Queue</span><strong id="ready-count">0</strong></article>
+            <article class="summary-card"><span>Waiting Queue</span><strong id="waiting-count">0</strong></article>
+            <article class="summary-card"><span>CPU Utilization</span><strong id="cpu-load">0%</strong></article>
+          </div>
+        </section>
+
+        <section class="panel visual-panel">
+          <div class="panel-header">
+            <div id="visual-header"><p class="kicker">Animation</p><h2>Real-Time System View</h2></div>
+            <p>Colored thread tokens move across the OS pipeline from creation to termination.</p>
+          </div>
+          <svg id="system-canvas" class="system-canvas" viewBox="0 0 1100 520" role="img" aria-label="Animated operating system threading simulator"></svg>
+        </section>
+
+        <section class="panel pool-panel">
+          <div class="panel-header">
+            <div><p class="kicker">Thread Pool</p><h2>User Threads and Mapping</h2></div>
+            <p>Each thread shows its state, remaining work, and mapped kernel thread.</p>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Thread</th>
+                  <th>State</th>
+                  <th>Model Mapping</th>
+                  <th>Work Left</th>
+                  <th>Needs Resource</th>
+                  <th>Next Action</th>
+                </tr>
+              </thead>
+              <tbody id="thread-table-body"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="panel cpu-panel">
+          <div class="panel-header">
+            <div><p class="kicker">CPU</p><h2>Scheduler Activity</h2></div>
+            <p>Round Robin rotates after a time slice, while FCFS keeps a thread until it blocks or finishes.</p>
+          </div>
+          <div id="cpu-cards" class="lane-card-grid"></div>
+        </section>
+
+        <section class="panel waiting-panel">
+          <div class="panel-header">
+            <div><p class="kicker">Waiting Queue</p><h2>Blocked Threads</h2></div>
+            <p>Threads wait here when a semaphore has no permits or the monitor is already owned.</p>
+          </div>
+          <div id="waiting-cards" class="lane-card-grid"></div>
+        </section>
+
+        <section class="panel resource-panel">
+          <div class="panel-header">
+            <div><p class="kicker">Resource Section</p><h2>Semaphore and Monitor</h2></div>
+            <p id="resource-copy">Semaphore mode uses wait() and signal() to control entry into the critical section.</p>
+          </div>
+          <div class="resource-grid">
+            <article class="resource-card">
+              <span>Semaphore Count</span>
+              <strong id="semaphore-value">1</strong>
+              <p id="semaphore-status">Threads call wait() before entering.</p>
+            </article>
+            <article class="resource-card">
+              <span>Monitor Owner</span>
+              <strong id="monitor-owner">None</strong>
+              <p id="monitor-status">Only one thread may enter the monitor.</p>
+            </article>
+            <article class="resource-card">
+              <span>Condition Queue</span>
+              <strong id="condition-size">0</strong>
+              <p id="condition-status">Threads sleep here until signalled.</p>
+            </article>
+          </div>
+        </section>
+
+        <section class="panel timeline-panel">
+          <div class="panel-header">
+            <div><p class="kicker">Logs</p><h2>Step-by-Step Execution Trace</h2></div>
+            <p>Each entry explains scheduler choices, state transitions, and synchronization events.</p>
+          </div>
+          <div id="log-list" class="log-list"></div>
+        </section>
+      </main>
+    </div>
+
+    <script type="module" src="js/main.js"></script>
+  </body>
+</html>
