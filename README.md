@@ -56,4 +56,4 @@ This simulator runs entirely in the browser. No database and no backend setup ar
 
 - The code is split into small modules so each concept is easier to study.
 - The simulator uses random delays and randomized resource requests to make the animation feel alive.
-- Comments focus on the core scheduling and synchronization ideas.
+- Comments focus on the core scheduling and synchronization ideas
